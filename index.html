@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hieu's Private Cloud</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #007AFF;
+            --bg-color: #f2f2f7;
+            --card-bg: rgba(255, 255, 255, 0.8);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #1c1c1e;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 400px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 30px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.05);
+            border: 1px solid rgba(255,255,255,0.3);
+            text-align: center;
+        }
+
+        .logo-icon {
+            font-size: 50px;
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            filter: drop-shadow(0 4px 10px rgba(0,122,255,0.3));
+        }
+
+        h2 { margin: 0; font-weight: 700; }
+        p.subtitle { color: #8e8e93; font-size: 13px; margin-top: 5px; margin-bottom: 25px; }
+
+        .input-group {
+            background: rgba(0,0,0,0.05);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        input[type="password"] {
+            border: none;
+            background: transparent;
+            outline: none;
+            width: 100%;
+            font-size: 16px;
+        }
+
+        .upload-zone {
+            border: 2px dashed #c7c7cc;
+            border-radius: 15px;
+            padding: 30px 10px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        #fileInfo {
+            font-size: 13px;
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            font-weight: 500;
+            height: 18px; /* Giữ chỗ để không bị nhảy giao diện */
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 16px;
+            border-radius: 15px;
+            font-size: 17px;
+            font-weight: 600;
+            box-shadow: 0 10px 20px rgba(0,122,255,0.2);
+        }
+
+        .progress-wrapper {
+            display: none;
+            margin-top: 25px;
+        }
+
+        .progress-container {
+            background: #e5e5ea;
+            border-radius: 10px;
+            height: 8px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            background: linear-gradient(90deg, #007AFF, #5856D6);
+            width: 0%;
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+
+        #statusText { font-size: 13px; color: var(--primary-color); margin-top: 8px; font-weight: 500; }
+
+        .footer-links {
+            margin-top: 25px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .footer-links a {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="logo-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+    <h2>Hieu's Storage</h2>
+    <p class="subtitle">Hệ thống sao lưu VPS cá nhân</p>
+
+    <div class="input-group">
+        <i class="fa-solid fa-lock" style="margin-right: 10px; color: #8e8e93;"></i>
+        <input type="password" id="passInput" placeholder="Mật khẩu bảo mật">
+    </div>
+
+    <div class="upload-zone" onclick="document.getElementById('myFiles').click()">
+        <i class="fa-solid fa-images" style="font-size: 30px; color: #8e8e93; margin-bottom: 10px;"></i>
+        <p style="margin: 0; font-size: 14px; color: #48484a;" id="uploadPlaceholder">Nhấn để chọn Ảnh/Video</p>
+        <input type="file" id="myFiles" multiple style="display: none;" onchange="updateFileInfo()">
+    </div>
+    
+    <!-- Dòng hiển thị số lượng file đã chọn -->
+    <div id="fileInfo"></div>
+
+    <button class="btn-primary" onclick="handleUpload()" id="uploadBtn">Bắt đầu sao lưu</button>
+
+    <div class="progress-wrapper" id="progressWrapper">
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div id="statusText">Đang tải lên...</div>
+    </div>
+
+    <div class="footer-links">
+    <a href="javascript:void(0)" onclick="accessLibrary()">
+        <i class="fa-solid fa-folder-open"></i> Truy cập Thư viện
+    </a>
+    </div>
+</div>
+
+<script>
+    let isUploading = false;
+    document.getElementById('passInput').value = localStorage.getItem('vps_pass') || '';
+
+    // Cập nhật số lượng file khi chọn
+    function updateFileInfo() {
+        const files = document.getElementById('myFiles').files;
+        const info = document.getElementById('fileInfo');
+        if (files.length > 0) {
+            info.innerHTML = `<i class="fa-solid fa-circle-check"></i> Đã chọn ${files.length} file`;
+        } else {
+            info.innerHTML = "";
+        }
+    }
+
+    // Cảnh báo khi rời trang lúc đang upload
+    window.onbeforeunload = function() {
+        if (isUploading) {
+            return "Tiến trình sao lưu sẽ bị dừng lại. Bạn có chắc muốn rời đi?";
+        }
+    };
+
+    // Kiểm tra link Thư viện
+    document.getElementById('libraryLink').onclick = function(e) {
+        if (isUploading) {
+            e.preventDefault();
+            Swal.fire('Chú ý', 'Quá trình upload đang diễn ra, vui lòng không rời trang!', 'warning');
+        }
+    };
+
+    function handleUpload() {
+        const pass = document.getElementById('passInput').value;
+        const fileInput = document.getElementById('myFiles');
+        const files = fileInput.files;
+
+        if(!pass) return Swal.fire('Lỗi', 'Vui lòng nhập mật khẩu!', 'error');
+        if(files.length === 0) return Swal.fire('Thông báo', 'Bạn chưa chọn file nào.', 'info');
+
+        localStorage.setItem('vps_pass', pass);
+        isUploading = true;
+        document.getElementById('uploadBtn').disabled = true;
+        document.getElementById('uploadBtn').style.opacity = "0.6";
+
+        const formData = new FormData();
+        formData.append('password', pass);
+        for (let i = 0; i < files.length; i++) {
+            formData.append('myFiles', files[i]);
+        }
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/upload', true);
+        
+        document.getElementById('progressWrapper').style.display = 'block';
+
+        xhr.upload.onprogress = function(e) {
+            if (e.lengthComputable) {
+                const percent = Math.round((e.loaded / e.total) * 100);
+                document.getElementById('progressBar').style.width = percent + '%';
+                document.getElementById('statusText').innerText = `Đang tải lên: ${percent}%`;
+            }
+        };
+
+        xhr.onload = function() {
+            isUploading = false;
+            document.getElementById('uploadBtn').disabled = false;
+            document.getElementById('uploadBtn').style.opacity = "1";
+            
+            try {
+                const res = JSON.parse(xhr.responseText);
+                if (xhr.status === 200) {
+                    Swal.fire('Thành công!', res.message, 'success');
+                    fileInput.value = ""; 
+                    document.getElementById('fileInfo').innerHTML = "";
+                } else {
+                    Swal.fire('Thất bại', res.message, 'error');
+                }
+            } catch (e) {
+                Swal.fire('Lỗi', 'Có lỗi xảy ra từ phía Server.', 'error');
+            }
+            document.getElementById('progressWrapper').style.display = 'none';
+        };
+
+        xhr.onerror = () => {
+            isUploading = false;
+            document.getElementById('uploadBtn').disabled = false;
+            Swal.fire('Lỗi', 'Mất kết nối đến VPS.', 'error');
+        };
+        
+        xhr.send(formData);
+    }
+    function accessLibrary() {
+    const pass = document.getElementById('passInput').value;
+    if(!pass) return Swal.fire('Lỗi', 'Vui lòng nhập mật khẩu vào ô ở trên!', 'warning');
+
+    const formData = new FormData();
+    formData.append('password', pass);
+
+    fetch('/login', { method: 'POST', body: formData })
+    .then(res => {
+        if(res.status === 200) {
+            // Đăng nhập thành công, mở thư viện trong tab mới hoặc tab hiện tại
+            window.location.href = "/view/";
+        } else {
+            Swal.fire('Sai mật khẩu', 'Vui lòng kiểm tra lại!', 'error');
+        }
+    });
+}
+
+</script>
+
+</body>
+</html>
